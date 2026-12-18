@@ -188,7 +188,7 @@ struct MyMathpixApp: App {
                     windowShell.showInitialResult()
                 }
                 if CommandLine.arguments.contains("--ticket04-result-editor-window-self-test") {
-                    await Ticket04ResultEditorWindowSelfTest.run(model: model)
+                    Task { await Ticket04ResultEditorWindowSelfTest.run(model: model) }
                 }
                 if let markdownConverterTestPasteboard {
                     await MarkdownConverterSelfTest.run(pasteboard: markdownConverterTestPasteboard)

@@ -101,10 +101,13 @@ final class AppKitResultEditorWindowPresenter: ResultEditorWindowPresenting {
     }
 
     func showMainWindow() {
+        // A previous scene request may never have delivered a window.
+        didRequestWindowOpen = false
         present(.mainWindow)
     }
 
     func presentResultEditor(on displayID: CGDirectDisplayID) {
+        didRequestWindowOpen = false
         present(.resultEditor(displayID))
     }
 

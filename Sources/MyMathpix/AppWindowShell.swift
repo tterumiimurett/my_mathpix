@@ -20,6 +20,15 @@ final class AppWindowShell: NSObject, NSApplicationDelegate {
         handledInitialActivation = NSApp.isActive
         model.installResultEditorOpener { [weak self] in self?.createResultPanel() }
         installStatusItem()
+        // Activation can precede scene registration during state restoration.
+        // Once AppKit finishes attaching the first window, reveal it if hidden.
+        if !initiallyShowsResult {
+            DispatchQueue.main.async { [weak self, weak model] in
+                guard let self, let model, !model.isMainWindowVisible,
+                      self.resultPanel == nil else { return }
+                model.showMainWindow()
+            }
+        }
     }
 
     func showInitialResult() {
@@ -40,7 +49,8 @@ final class AppWindowShell: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        model?.showMainWindow()
+        guard let model else { return true }
+        model.showMainWindow()
         return false
     }
 

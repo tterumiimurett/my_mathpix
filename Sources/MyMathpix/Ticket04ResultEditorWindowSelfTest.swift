@@ -31,8 +31,60 @@ enum Ticket04ResultEditorWindowSelfTest {
         started = true
         // Let SwiftUI finish its initial window restoration before moving it.
         try? await Task.sleep(for: .milliseconds(400))
-        guard let window = NSApp.windows.first(where: { $0.title == "MyMathpix" }),
-              !NSScreen.screens.isEmpty,
+        guard NSApp.windows.contains(where: { $0.isVisible && $0.title == "MyMathpix" }) else {
+            finish(false, scenario: "initial-main-window")
+            return
+        }
+        NSApp.windows.first { $0.title == "MyMathpix" }?.performClose(nil)
+        await Task.yield()
+        guard !NSApp.windows.contains(where: { $0.isVisible && $0.title == "MyMathpix" }) else {
+            finish(false, scenario: "close-main-window")
+            return
+        }
+        _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
+        for _ in 0..<40 {
+            if NSApp.windows.contains(where: { $0.isVisible && $0.title == "MyMathpix" }) { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard let window = NSApp.windows.first(where: { $0.title == "MyMathpix" && $0.isVisible }),
+              !window.isMiniaturized, window.screen != nil else {
+            finish(false, scenario: "reopen-closed-workspace")
+            return
+        }
+        print("TICKET04_WORKSPACE_REOPEN_OK")
+        // Before any scene registers, AppKit must be allowed to reopen the app.
+        guard AppWindowShell().applicationShouldHandleReopen(NSApp, hasVisibleWindows: false) else {
+            finish(false, scenario: "reopen-before-window-registration")
+            return
+        }
+        // Simulate a scene open that never delivers a window. A later user
+        // request must still be able to open the workspace.
+        let retryModel = makeModel()
+        retryModel.installMainWindowOpener {}
+        retryModel.showMainWindow()
+        window.orderOut(nil)
+        retryModel.installMainWindowOpener { [weak retryModel] in
+            retryModel?.registerMainWindow(window)
+        }
+        retryModel.showMainWindow()
+        guard window.isVisible else {
+            finish(false, scenario: "retry-missing-workspace")
+            return
+        }
+        let pendingModel = makeModel()
+        pendingModel.installMainWindowOpener {}
+        pendingModel.showMainWindow()
+        let panel = NSPanel()
+        pendingModel.installResultEditorOpener { [weak pendingModel] in
+            pendingModel?.registerResultEditorWindow(panel)
+        }
+        pendingModel.showResultEditor()
+        guard panel.isVisible else {
+            finish(false, scenario: "result-while-workspace-pending")
+            return
+        }
+        panel.orderOut(nil)
+        guard !NSScreen.screens.isEmpty,
               let bitmap = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
